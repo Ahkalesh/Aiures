@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام حجز المدرجات - إدارة كاملة</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Icons & Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 1. شاشة تسجيل الدخول -->
+    <div id="loginScreen" class="login-container">
+        <div class="login-box">
+            <img src="logo_en_350_43.png" alt="" srcset="" style="display:block; margin: 0 auto 20px auto; max-width:100%; height:auto; border-radius:50%;">
+            <h2>الجامعة العربية الدولية</h2>
+            <p>نظام حجز المدرجات المتكامل</p>
+            <div class="role-switcher">
+                <button class="role-btn active" onclick="switchRole('user')" id="btnRoleUser">دخول المستخدم</button>
+                <button class="role-btn" onclick="switchRole('admin')" id="btnRoleAdmin">دخول المدير</button>
+            </div>
+
+            <!-- نموذج المستخدم -->
+            <div id="userLoginForm">
+                <div class="input-group"><label>اسم المستخدم</label><input type="text" id="userid" placeholder="user"></div>
+                <div class="input-group"><label>كلمة المرور</label><input type="password" id="userPassword" placeholder="password"></div>
+                <button onclick="userLogin()" class="btn-login">دخول</button>
+            </div>
+           
+            <!-- نموذج المدير -->
+            <div id="adminLoginForm" class="hidden">
+                <div class="input-group"><label>اسم المستخدم</label><input type="text" id="adminUsername" placeholder="admin"></div>
+                <div class="input-group"><label>كلمة المرور</label><input type="password" id="adminPassword" placeholder="password"></div>
+                <button onclick="adminLogin()" class="btn-login" style="background: var(--primary);">دخول كمدير</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. واجهة لوحة التحكم -->
+    <div id="dashboardScreen" class="dashboard-container">
+        <header>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <i class="fas fa-university"></i> <h1 style="font-size:1.2rem;">نظام الحجز</h1>
+            </div>
+            <div class="user-info">
+                <span id="displayUserName"><i class="fas fa-user"></i> زائر</span>
+                <button onclick="logout()" class="btn btn-logout" style="margin-right:10px; padding: 5px 15px; font-size:0.8rem;">خروج</button>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('booking')"><i class="fas fa-calendar-plus"></i> حجز جديد</button>
+            <button class="tab-btn" onclick="switchTab('mybookings')"><i class="fas fa-list-alt"></i> جميع الحجوزات</button>
+            <!-- تبويب لوحة المدير -->
+            <button class="tab-btn hidden" id="adminTabBtn" onclick="switchTab('admin')"><i class="fas fa-user-shield"></i> لوحة المدير</button>
+        </div>
+
+        <div class="main-layout">
+            <!-- القائمة الجانبية -->
+            <aside>
+                <!-- نموذج الحجز -->
+                    <div class="card">
+                    <div class="card-header"><h3><i class="fas fa-plus-circle"></i> نموذج الحجز</h3></div>
+                    <form id="bookingForm">
+                         <div class="form-group"><label>اسم الموظف:</label><input type="text" id="nameInput" class="form-control" required></div>
+                        <div class="form-group">
+                            <label>الكلية:</label>
+                            <select id="collegeSelect" class="form-control" required>
+                                <option value="">-- اختر كليتك --</option>
+                                <option value="كلية الصيدلة">كلية الصيدلة</option>
+                                <option value="كلية هندسةالمعلوماتية">كلية هندسةالمعلوماتية</option>
+                                <option value="كلية طب الأسنان">كلية طب الأسنان</option>
+                                <option value="كلية الهندسةالمدنية">كلية الهندسةالمدنية</option>
+                                <option value="كلية الحقوق">كلية الحقوق</option>
+                                <option value="كلية الفنون">كلية الفنون</option>
+                                <option value="كلية هندسةالعمارة">كلية هندسةالعمارة</option>
+                                <option value="كلية إدارة الأعمال">كلية إدارة الأعمال</option>
+                                <option value="اللغات">اللغات</option>
+                                <option value="المتطلبات">المتطلبات</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>المدرج:</label>
+                            <select id="hallSelect" class="form-control" required>
+                                <option value="">-- اختر المدرج --</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>التاريخ:</label><input type="date" id="date" class="form-control" required></div>
+                        <div class="form-group"><label>الوقت:</label><select  id="time" class="form-control" required>
+                            <option value="">-- اختر الوقت --</option>
+                            <option value="08:00">8:00 AM</option>
+                            <option value="08:30">8:30 AM</option>
+                            <option value="09:00">9:00 AM</option>
+                            <option value="10:00">10:00 AM</option>      
+                            <option value="10:30">10:30 AM</option>      
+                            <option value="11:00">11:00 AM</option>
+                            <option value="11:30">11:30 AM</option>
+                            <option value="12:00">12:00 PM</option>
+                            <option value="12:30">12:30 PM</option>
+                            <option value="01:00">1:00 PM</option>
+                            <option value="01:30">1:30 PM</option>
+                            <option value="02:00">2:00 PM</option>
+                            <option value="02:30">2:30 PM</option>
+                            <option value="03:00">3:00 PM</option>
+                            <option value="03:30">3:30 PM</option>
+                        </select></div><div class="form-group"><label>المدة:</label><input type="number" id="duration" class="form-control" min="0" max="6" value="0" required></div>
+                        <button type="submit" class="btn btn-primary">إرسال الطلب</button>
+                    </form>
+                </div>
+                <!-- أدوات المدير (سريع) -->
+                <div id="adminOnlyPanel" class="card hidden">
+                    <div class="card-header"><h3><i class="fas fa-bolt"></i> أدوات سريعة</h3></div>
+                    <div style="display:flex; gap:10px; flex-direction:column;">
+                        <button onclick="switchTab('admin')" class="btn btn-primary">إدارة المدرجات</button>
+                        <button onclick="switchTab('admin')" class="btn btn-primary">إدارة المستخدمين</button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- المحتوى الرئيسي -->
+            <main>
+                <!-- 1. عرض نموذج الحجز -->
+                <div id="view-booking" class="card">
+                    <div class="card-header"><h3><i class="fas fa-info-circle"></i> تعليمات</h3></div>
+                    <p style="color:#666;">يرجى اختيار الكلية والمدرج والتاريخ بدقة. الطلب سيُرسل للمدير للموافقة عليه.</p>
+                </div>
+
+                <!-- 2. عرض جدول الحجوزات -->
+                <div id="view-mybookings" class="card hidden">
+                    <div class="card-header"><h3><i class="fas fa-list"></i> جميع الحجوزات</h3></div>
+                    <div class="table-responsive">
+                        <table id="userBookingsTable">
+                            <thead><tr><th>الطالب</th><th>الكلية</th><th>المدرج</th><th>التاريخ</th><th>الوقت</th><th>المدة</th><th>الحالة</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                        <div id="userEmptyState" style="text-align:center; padding:20px; color:#999;">لا توجد حجوزات</div>
+                    </div>
+                </div>
+
+                <!-- 3. لوحة المدير -->
+                <div id="view-admin" class="hidden">
+                    <!-- إدارة المدرجات -->
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-tools"></i> إدارة المدرجات</h3></div>
+                        <div style="display:flex; gap:5px; margin-bottom:15px;">
+                            <input type="text" id="newHallNameInput" class="form-control" placeholder="اسم المدرج الجديد">
+                            <button onclick="addNewHall()" class="btn btn-success"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div id="hallsListContainer"></div>
+                    </div>
+
+                    <!-- إدارة المستخدمين (جديد) -->
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-users-cog"></i> إدارة المستخدمين وكلمات المرور</h3></div>
+                          <div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">
+                            <input type="text" id="newUserNameInput" class="form-control" placeholder="اسم المستخدم الجديد">
+                            <select id="newUserCollegeSelect" class="form-control">
+                                <option value="">اختر الكلية</option>
+                                <option value="كلية الصيدلة">كلية الصيدلة</option>
+                                <option value="كلية هندسةالمعلوماتية">كلية هندسةالمعلوماتية</option>
+                                <option value="كلية طب الأسنان">كلية طب الأسنان</option>
+                                <option value="كلية الهندسةالمدنية">كلية الهندسةالمدنية</option>
+                                <option value="كلية الحقوق">كلية الحقوق</option>
+                                <option value="كلية الفنون">كلية الفنون</option>
+                                <option value="كلية هندسةالعمارة">كلية هندسةالعمارة</option>
+                                <option value="كلية إدارة الأعمال">كلية إدارة الأعمال</option>
+                                    <option value="اللغات">اللغات</option>
+                                <option value="المتطلبات">المتطلبات</option>
+                            </select>
+                            <button onclick="addnewuser()" class="btn btn-success"><i class="fas fa-plus"></i></button>
+                            <button onclick="deleteuser()" class="btn btn-danger"><i class="fas fa-trash"></i></button>
+                        </div>
+                        <p style="margin-bottom:10px; color:#777; font-size:0.9rem;">يمكن للمدير تغيير كلمة المرور الخاصة بأي مستخدم أو لنفسه.</p>
+                        <div id="usersListContainer"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-inbox"></i> صندوق الوارد</h3></div>
+                        <div id="emailList"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-database"></i> سجل الطلبات</h3></div>
+                        <div class="table-responsive">
+                            <table id="adminTable">
+                                <thead><tr><th>الطالب</th><th>الكلية</th><th>المدرج</th><th>الوقت</th><th>المدة</th><th>الحالة</th><th>تحكم</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Modal تعديل اسم المدرج -->
+    <div id="editHallNameModal" class="modal">
+        <div class="modal-content">
+            <h3>تعديل اسم المدرج</h3>
+            <input type="text" id="editHallNameInput" class="form-control" style="margin: 20px 0;">
+            <button onclick="saveHallNameEdit()" class="btn btn-primary">حفظ التعديل</button>
+            <button onclick="closeModal('editHallNameModal')" class="btn" style="background:#eee; margin-top:10px; width:100%;">إلغاء</button>
+        </div>
+    </div>
+
+    <!-- Modal تغيير المدرج للحجز -->
+    <div id="editBookingHallModal" class="modal">
+        <div class="modal-content">
+            <h3>تعديل مدرج الحجز</h3>
+            <select id="newHallForBooking" class="form-control" style="margin: 20px 0;"></select>
+            <button onclick="saveBookingHallEdit()" class="btn btn-primary">حفظ التغيير</button>
+            <button onclick="closeModal('editBookingHallModal')" class="btn" style="background:#eee; margin-top:10px; width:100%;">إلغاء</button>
+        </div>
+    </div>
+
+    <!-- Modal تغيير كلمة مرور المستخدم (من قبل المدير) -->
+    <div id="changeUserPassModal" class="modal">
+        <div class="modal-content">
+            <h3 id="userPassModalTitle">تغيير كلمة المرور</h3>
+            <p style="margin-bottom:20px; color:#777; font-size:0.9rem;">أدخل كلمة المرور الجديدة.</p>
+            
+            <div class="form-group" style="text-align:right;">
+                <label>كلمة المرور الجديدة:</label>
+                <input type="password" id="adminUserNewPass" class="form-control">
+            </div>
+            <div class="form-group" style="text-align:right;">
+                <label>تأكيد كلمة المرور:</label>
+                <input type="password" id="adminUserConfirmPass" class="form-control">
+            </div>
+
+            <button onclick="saveAdminUserPassChange()" class="btn btn-primary">حفظ التغيير</button>
+            <button onclick="closeModal('changeUserPassModal')" class="btn" style="background:#eee; margin-top:10px; width:100%;">إلغاء</button>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+ <script src="script.js"></script>
+</body>
+</html>
